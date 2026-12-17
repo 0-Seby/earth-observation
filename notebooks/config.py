@@ -67,6 +67,7 @@ MNDWI_THRESHOLD = 0.0             # Xu (2006); Otsu on the 22 Apr image gives 0.
 SAR_RATIO_THRESHOLD = 1.25        # UN-SPIDER recommended practice
 PERMANENT_WATER_OCCURRENCE = 80   # % of time water in JRC GSW -> treated as permanent water
 MAX_SLOPE_DEG = 5                 # UN-SPIDER recommended practice
+SCALE = 30                        # m; every area and histogram uses this grid (Landsat 8 pixel size)
 
 
 # --- Decisions ---------------------------------------------------------------

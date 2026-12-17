@@ -179,7 +179,7 @@ def geometry_km2(geometry: ee.Geometry) -> float:
     return area_m2 / 1e6
 
 
-def area_km2(mask: ee.Image, aoi: ee.Geometry, scale: int = 30) -> float:
+def area_km2(mask: ee.Image, aoi: ee.Geometry, scale: int = cfg.SCALE) -> float:
     """Area in km² of the pixels where `mask` is 1."""
     pixel_km2 = ee.Image.pixelArea().divide(1e6).updateMask(mask)
     result = pixel_km2.reduceRegion(ee.Reducer.sum(), aoi, scale, maxPixels=int(1e10)).getInfo()
@@ -188,7 +188,7 @@ def area_km2(mask: ee.Image, aoi: ee.Geometry, scale: int = 30) -> float:
     return result["area"]
 
 
-def area_per_class(mask: ee.Image, classes: ee.Image, aoi: ee.Geometry, scale: int = 10) -> dict[int, float]:
+def area_per_class(mask: ee.Image, classes: ee.Image, aoi: ee.Geometry, scale: int = cfg.SCALE) -> dict[int, float]:
     """Area in km² of the pixels where `mask` is 1, split by the class values in `classes`."""
     # Band 0 = pixel area, band 1 = class. The grouped reducer sums band 0 per value of band 1.
     image = ee.Image.pixelArea().divide(1e6).updateMask(mask).addBands(classes)
@@ -199,7 +199,7 @@ def area_per_class(mask: ee.Image, classes: ee.Image, aoi: ee.Geometry, scale: i
     return {group["class"]: group["sum"] for group in result["groups"]}
 
 
-def histogram(image: ee.Image, aoi: ee.Geometry, scale: int = 30) -> tuple[np.ndarray, np.ndarray]:
+def histogram(image: ee.Image, aoi: ee.Geometry, scale: int = cfg.SCALE) -> tuple[np.ndarray, np.ndarray]:
     """Histogram of a one-band image: (bin centres, pixel counts)."""
     result = image.reduceRegion(
         ee.Reducer.histogram(maxBuckets=256), aoi, scale, maxPixels=int(1e10)
@@ -249,8 +249,10 @@ def download_rgb(image: ee.Image, region: ee.Geometry, width: int = 1000) -> tup
     return array, (min(lons), max(lons), min(lats), max(lats))
 
 
-def plot_map(ax: Axes, image: ee.Image, region: ee.Geometry, title: str, width: int = 1000) -> None:
-    """Draw a visualised Earth Engine image on a matplotlib axis with lon/lat axes."""
+def plot_map(ax: Axes, image: ee.Image, region: ee.Geometry, title: str, width: int = 1000,
+             scale_bar: str = "lower right") -> None:
+    """Draw a visualised Earth Engine image on a matplotlib axis with lon/lat axes and a scale bar
+    (`scale_bar`: "lower right" or "upper right")."""
     array, extent = download_rgb(image, region, width)
     ax.imshow(array, extent=extent)
     # equal distances in x and y at the mid latitude
@@ -259,6 +261,21 @@ def plot_map(ax: Axes, image: ee.Image, region: ee.Geometry, title: str, width: 
     ax.set_title(title, fontsize=10)
     ax.set_xlabel("Longitude (°)")
     ax.set_ylabel("Latitude (°)")
+    add_scale_bar(ax, extent, mid_lat, corner=scale_bar)
+
+
+def add_scale_bar(ax: Axes, extent: tuple[float, float, float, float], mid_lat: float,
+                  corner: str = "lower right", length_km: int = 10) -> None:
+    """Draw a `length_km` scale bar in the lower or upper right corner of a lon/lat map."""
+    west, east, south, north = extent
+    km_per_degree_lon = 111.32 * math.cos(math.radians(mid_lat))
+    length_deg = length_km / km_per_degree_lon
+    x_end = east - 0.05 * (east - west)
+    y = south + 0.05 * (north - south) if corner == "lower right" else north - 0.07 * (north - south)
+    ax.plot([x_end - length_deg, x_end], [y, y], color="black", linewidth=3, solid_capstyle="butt")
+    ax.text(x_end - length_deg / 2, y + 0.015 * (north - south), f"{length_km} km",
+            ha="center", va="bottom", fontsize=8,
+            bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.7, "pad": 1})
 
 
 def legend_patches(colors: dict[str, str]) -> list[Patch]:
